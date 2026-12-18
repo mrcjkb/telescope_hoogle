@@ -18,7 +18,7 @@ local function prompt_to_hoogle_cmd(opts)
     local count = opts.count or 50
     return {
       command = 'hoogle',
-      args = vim.tbl_flatten { '--json', '--count=' .. count, prompt }
+      args = vim.tbl_flatten { '--json', '--count=' .. count, '--', prompt }
     }
   end
 
@@ -56,7 +56,7 @@ local function make_display(entry)
       { remaining = true },
     }
   }
-  return displayer { {module, "Structure"}, {entry.type_sig, "Type"} }
+  return displayer { {module, "Include"}, {entry.type_sig, "Type"} }
 end
 
 local function entry_maker(data)
@@ -91,12 +91,20 @@ end
 local function open_browser(url)
   local browser_cmd
   if vim.fn.has('unix') == 1 then
-    browser_cmd = 'sensible-browser'
+    if vim.fn.executable('sensible-browser') == 1 then
+      browser_cmd = 'sensible-browser'
+    else
+      browser_cmd = 'xdg-open'
+    end
   end
   if vim.fn.has('mac') == 1 then
     browser_cmd = 'open'
   end
-  -- TODO: windows support?
+  if vim.fn.has('windows') == 1 then
+    if vim.fn.executable('explorer') == 1 then
+        browser_cmd = 'explorer'
+    end
+  end
 
   vim.cmd(':silent !' .. browser_cmd .. ' ' .. vim.fn.fnameescape(url))
 end
@@ -114,7 +122,7 @@ local function live_hoogle_search(opts)
     -- TODO don't use display_content
     previewer = previewers.display_content.new(opts),
     attach_mappings = function(buf, map)
-      map('i', '<CR>', function()
+      actions.select_default:replace(function()
         local entry = actions_state.get_selected_entry()
         copy_to_clipboard(entry.type_sig)
         actions.close(buf)
